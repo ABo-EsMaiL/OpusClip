@@ -108,13 +108,10 @@ class WhisperProvider(TranscriptionProvider):
         Returns:
             A fully populated :class:`TranscriptResult` dataclass.
         """
-        # Single-pass transcription mimicking v2.1 behavior.
-        # v2.1 passed language=None (auto-detect) + Arabic initial prompt in ONE call.
-        # The Arabic prompt biases auto-detection toward Arabic for Arabic audio.
+        # Auto-detect: let Whisper handle language naturally (no prompt).
+        # When user explicitly sets "ar", apply the bilingual Arabic prompt.
         whisper_lang = None if not language else language
-        initial_prompt: str | None = None
-        if whisper_lang is None or whisper_lang == "ar":
-            initial_prompt = _ARABIC_INITIAL_PROMPT
+        initial_prompt: str | None = _ARABIC_INITIAL_PROMPT if whisper_lang == "ar" else None
 
         seg_iter, info = self.model.transcribe(
             str(audio_path),
