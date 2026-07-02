@@ -210,9 +210,9 @@ class FFmpegOptimizedRenderer(VideoRenderer):
                         # DEBUG: print first few frames' crop values
                         if fi < 5:
                             state_name = {0: "SOLO", 1: "GROUP", 2: "BROLL"}.get(fstate, f"UNKNOWN({fstate})")
-                            print(f"    [RENDER_DEBUG] frame={fi} shape={frame.shape} "
-                                  f"src_crop_w={context.src_crop_w} cx={cx} "
-                                  f"state={state_name} n_faces={len(scaled_faces)}")
+                            print(f"    [RENDER_DEBUG] frame={fi} shape={frame.shape} dtype={frame.dtype} "
+                                  f"scan={SCAN_W}x{SCAN_H} src_crop_w={context.src_crop_w} "
+                                  f"cx={cx} state={state_name} n_faces={len(last_faces)}")
 
                         if fstate == SmartDirector.BROLL:
                             resized = make_broll_frame(

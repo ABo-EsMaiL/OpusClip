@@ -69,6 +69,16 @@ class MediaPipeFaceDetector(FaceDetector):
                 ) from exc
             size_mb = os.path.getsize(model_asset_path) / 1_048_576
             print(f"  Downloaded ({size_mb:.1f} MB)")
+            if size_mb < 1.0:
+                raise FaceDetectionError(
+                    f"Downloaded model file is suspiciously small ({size_mb:.1f} MB). "
+                    "The file may be corrupted. Try deleting it and running again."
+                )
+
+        # Verify existing model file is not corrupt
+        cached_size = os.path.getsize(model_asset_path)
+        if cached_size < 1_000_000:
+            print(f"  [WARN] Model file is only {cached_size / 1_048_576:.1f} MB — may be corrupted.")
 
         base_options = mp_python.BaseOptions(model_asset_path=model_asset_path)
         options = mp_vision.FaceLandmarkerOptions(

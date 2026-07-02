@@ -13,9 +13,10 @@ _NUMBER_COLOR = "&H0000CC00"
 _DEFAULT_COLOR = "&H00FFFFFF"
 _CURRENT_COLOR = "&H0000FFFF"
 _ARABIC_RTL = "\\rtl1"
-# Advance subtitles by 200 ms to compensate for Whisper's systematic late
-# word-end timestamps (observed ~200-500 ms delay in Arabic long-form).
-_SUBTITLE_ADVANCE: float = 0.20
+# No subtitle advance — v2.1 uses raw Whisper timestamps with no offset
+# and produces correct timing. Adding an advance creates zero-duration
+# events when word gaps are smaller than the advance value.
+_SUBTITLE_ADVANCE: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
