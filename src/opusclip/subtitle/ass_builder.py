@@ -13,12 +13,9 @@ _NUMBER_COLOR = "&H0000CC00"
 _DEFAULT_COLOR = "&H00FFFFFF"
 _CURRENT_COLOR = "&H0000FFFF"
 _ARABIC_RTL = "\\rtl1"
-# Advance subtitles by 80 ms to compensate for Whisper's systematic late
-# word-end timestamps (observed ~80-120 ms delay in Arabic long-form).
-_SUBTITLE_ADVANCE: float = 0.08
-
-# Max pixel width for subtitle text (80% of play width)
-_MAX_TEXT_WIDTH_RATIO: float = 0.80
+# Advance subtitles by 200 ms to compensate for Whisper's systematic late
+# word-end timestamps (observed ~200-500 ms delay in Arabic long-form).
+_SUBTITLE_ADVANCE: float = 0.20
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,8 +62,6 @@ class ASSSubtitleRenderer(SubtitleRenderer):
         if tw % 2 != 0:
             tw += 1
         th = config.target_height
-
-        max_text_px = tw * _MAX_TEXT_WIDTH_RATIO
 
         fs = max(20, int(th * 0.042))
         fs_hook = max(24, int(th * 0.048))
@@ -124,13 +119,11 @@ class ASSSubtitleRenderer(SubtitleRenderer):
             output_path.write_text(header + events, encoding="utf-8")
             return output_path
 
-        # Adaptive grouping: split lines based on pixel width, not just word count
+        # v2.1-compatible grouping: max 3 words per line or gap > 0.45s
         lines, cur = [], [clip_ws[0]]
         for i in range(1, len(clip_ws)):
             gap = clip_ws[i].start - clip_ws[i - 1].end
-            candidate = " ".join(w.text for w in cur) + " " + clip_ws[i].text
-            est_w = self._estimate_text_width(candidate, fs)
-            if est_w > max_text_px or gap > 0.5:
+            if len(cur) >= 3 or gap > 0.45:
                 lines.append(cur)
                 cur = []
             cur.append(clip_ws[i])

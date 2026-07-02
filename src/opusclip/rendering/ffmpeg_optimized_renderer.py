@@ -114,7 +114,7 @@ class FFmpegOptimizedRenderer(VideoRenderer):
             )
 
             # ── Step 2: Single-pass Face Scan & Render with subtitles + audio
-            SCAN_H = min(480, context.video_height)
+            SCAN_H = min(720, context.video_height)
             scan_scale = SCAN_H / context.video_height
             SCAN_W = int(context.video_width * scan_scale)
             if SCAN_W % 2:

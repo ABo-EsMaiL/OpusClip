@@ -14,7 +14,7 @@ present at the configured path.
 import os
 import urllib.request
 
-
+import cv2
 import mediapipe as mp
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision as mp_vision
@@ -91,10 +91,13 @@ class MediaPipeFaceDetector(FaceDetector):
             A (possibly empty) list of :class:`FaceResult` objects, one per
             detected face, with pixel-space bounding boxes and landmarks.
         """
-        # MediaPipe expects SRGB byte data. numpy arrays satisfy VideoFrame.
+        # MediaPipe expects SRGB/RGB byte data. OpenCV reads BGR, so we
+        # must convert before passing to the detector — otherwise face
+        # detection confidence drops and faces are missed (n_faces=0).
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(
             image_format=mp.ImageFormat.SRGB,
-            data=frame,  # type: ignore[arg-type]
+            data=rgb,
         )
         detection = self._landmarker.detect(mp_image)
 
