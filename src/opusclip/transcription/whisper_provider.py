@@ -64,23 +64,16 @@ _MIN_SEGMENT_LENGTH_FOR_CHECK: int = 5
 # Arabic text biases Whisper toward Arabic output for Arabic audio.
 # Uses Egyptian dialect examples to improve accuracy for common content.
 _ARABIC_INITIAL_PROMPT: str = (
-    "هذا برنامج أو بودكاست بالعامية المصرية. "
-    "يتحدث المتحدثون بشكل طبيعي ويستخدمون كلمات "
-    "عامية مثل: مش، بقى، دلوقتي، كمان، بتاع، "
-    "عشان، إزيك، عايز، بيقول، بيعمل، هيجي، أهو، يعني. "
-    "Transcribe exactly as spoken. "
-    "Never translate. "
-    "Never paraphrase. "
-    "Never infer missing words. "
-    "If a speaker switches language, preserve the original language. "
-    "Keep English words in English and Arabic words in Arabic. "
-    "Never transliterate English into Arabic. "
-    "Keep acronyms uppercase. "
-    "Keep URLs unchanged. "
-    "Keep emails unchanged. "
-    "Keep code snippets unchanged. "
-    "Normalize all numbers to digits (0-9). "
-    "Use clean punctuation."
+    "هذا تسجيل بودكاست أو برنامج حواري بالعامية المصرية الطبيعية، "
+    "فيه كلام عفوي وأحيانًا كلمات إنجليزية جوه الجملة. "
+    "أمثلة على العامية: مش، بقى، دلوقتي، كمان، بتاع، عشان، "
+    "إزيك، عايز، بيقول، بيعمل، هيجي، أهو، يعني، خالص، أوي، طبعًا، خلاص. "
+    "انسخ الكلام بالظبط زي ما اتقال، من غير ترجمة ومن غير تلخيص "
+    "ومن غير إضافة أو حذف أي كلمة. "
+    "لو المتحدث بدّل لغة وسط الكلام، سيب كل كلمة بلغتها الأصلية "
+    "(الإنجليزي يفضل إنجليزي بحروفه، والعربي يفضل عربي، من غير تحويل حروف). "
+    "الأرقام تتكتب أرقام من 0 لـ9. الروابط والإيميلات وأي كود برمجي "
+    "تفضل زي ما هي من غير تغيير. الاختصارات تفضل بحروف كابيتال."
 )
 
 
@@ -108,10 +101,11 @@ class WhisperProvider(TranscriptionProvider):
         Returns:
             A fully populated :class:`TranscriptResult` dataclass.
         """
-        # Auto-detect: let Whisper handle language naturally (no prompt).
-        # When user explicitly sets "ar", apply the bilingual Arabic prompt.
+        # Auto-detect: apply Arabic prompt to bias Whisper toward Arabic.
+        # When user explicitly sets "ar", same behavior.
+        # When user explicitly sets another language (e.g. "en"), no prompt.
         whisper_lang = None if not language else language
-        initial_prompt: str | None = _ARABIC_INITIAL_PROMPT if whisper_lang == "ar" else None
+        initial_prompt: str | None = _ARABIC_INITIAL_PROMPT if whisper_lang in (None, "ar") else None
 
         seg_iter, info = self.model.transcribe(
             str(audio_path),
