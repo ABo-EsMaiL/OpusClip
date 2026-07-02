@@ -13,6 +13,9 @@ _NUMBER_COLOR = "&H0000CC00"
 _DEFAULT_COLOR = "&H00FFFFFF"
 _CURRENT_COLOR = "&H0000FFFF"
 _ARABIC_RTL = "\\rtl1"
+# Advance subtitles by 80 ms to compensate for Whisper's systematic late
+# word-end timestamps (observed ~80-120 ms delay in Arabic long-form).
+_SUBTITLE_ADVANCE: float = 0.08
 
 # Max pixel width for subtitle text (80% of play width)
 _MAX_TEXT_WIDTH_RATIO: float = 0.80
@@ -142,8 +145,9 @@ class ASSSubtitleRenderer(SubtitleRenderer):
             rtl_tag = _ARABIC_RTL if style == "Ar" else ""
 
             for i, word in enumerate(line):
-                w_start = word.start
+                w_start = max(clip_start, word.start - _SUBTITLE_ADVANCE)
                 w_end = line[i + 1].start if i < n - 1 else line[-1].end
+                w_end = max(w_start, w_end - _SUBTITLE_ADVANCE)
 
                 parts = []
                 for j, lw in enumerate(line):
@@ -161,7 +165,7 @@ class ASSSubtitleRenderer(SubtitleRenderer):
 
                 display = " ".join(parts)
                 if rtl_tag:
-                    display = f"{rtl_tag}{display}"
+                    display = f"{{{rtl_tag}}}{display}"
                 ts = self._sec2ass(w_start, clip_start)
                 te = self._sec2ass(w_end, clip_start)
                 events += f"Dialogue: 0,{ts},{te},{style},,0,0,0,,{display}\n"
