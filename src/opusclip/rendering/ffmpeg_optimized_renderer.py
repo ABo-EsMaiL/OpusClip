@@ -207,6 +207,13 @@ class FFmpegOptimizedRenderer(VideoRenderer):
                         cx = director.update(scaled_faces)
                         fstate = director.state
 
+                        # DEBUG: print first few frames' crop values
+                        if fi < 5:
+                            state_name = {0: "SOLO", 1: "GROUP", 2: "BROLL"}.get(fstate, f"UNKNOWN({fstate})")
+                            print(f"    [RENDER_DEBUG] frame={fi} shape={frame.shape} "
+                                  f"src_crop_w={context.src_crop_w} cx={cx} "
+                                  f"state={state_name} n_faces={len(scaled_faces)}")
+
                         if fstate == SmartDirector.BROLL:
                             resized = make_broll_frame(
                                 frame, context.target_width, context.target_height

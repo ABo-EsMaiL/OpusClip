@@ -431,7 +431,8 @@ class Pipeline:
             self._ctx.src_crop_w = meta.width
         print(f"  Video duration: {_sec2str(self._ctx.duration)}")
         print(f"  Resolution: {meta.width}x{meta.height} @ {meta.fps}fps")
-        print(f"  Crop width calculated: {self._ctx.src_crop_w}px")
+        print(f"  Crop width calculated: {self._ctx.src_crop_w}px (from height={meta.height}, ratio={_TARGET_WIDTH}/{_TARGET_HEIGHT})")
+        print(f"  Debug: target={_TARGET_WIDTH}x{_TARGET_HEIGHT}, fallback_guard={self._ctx.src_crop_w > meta.width or self._ctx.src_crop_w == 0}")
 
     # ------------------------------------------------------------------
     # Step 3: Transcribe audio
