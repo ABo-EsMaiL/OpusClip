@@ -187,6 +187,7 @@ class FFmpegOptimizedRenderer(VideoRenderer):
                                 frame, (SCAN_W, SCAN_H), interpolation=cv2.INTER_LINEAR
                             )
                             last_faces = self.face_detector.detect(scan_frame)
+                            print(f"    [face-scan] frame {fi}: {len(last_faces)} face(s) detected")
 
                         scaled_faces = []
                         for f in last_faces:

@@ -86,6 +86,9 @@ class MediaPipeFaceDetector(FaceDetector):
             output_face_blendshapes=True,
             output_facial_transformation_matrixes=False,
             num_faces=num_faces,
+            min_face_detection_confidence=0.3,
+            min_face_presence_confidence=0.3,
+            min_tracking_confidence=0.3,
         )
         self._landmarker = mp_vision.FaceLandmarker.create_from_options(options)
 
