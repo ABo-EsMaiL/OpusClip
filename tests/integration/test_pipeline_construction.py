@@ -14,7 +14,7 @@ class TestProviderFactoryCreatePipeline:
 
     def test_create_pipeline_returns_pipeline_with_mocks(self):
         with (
-            patch("opusclip.provider_factory.WhisperProvider"),
+            patch("opusclip.provider_factory.WhisperXProvider"),
             patch("opusclip.provider_factory.DlibFaceDetector"),
             patch("opusclip.provider_factory.LLMClipSelector"),
             patch("opusclip.provider_factory.LLMMetadataGenerator"),
@@ -41,7 +41,7 @@ class TestProviderFactoryCreatePipeline:
 
     def test_create_pipeline_youtube_source(self):
         with (
-            patch("opusclip.provider_factory.WhisperProvider"),
+            patch("opusclip.provider_factory.WhisperXProvider"),
             patch("opusclip.provider_factory.DlibFaceDetector"),
             patch("opusclip.provider_factory.LLMClipSelector"),
             patch("opusclip.provider_factory.LLMMetadataGenerator"),
@@ -57,7 +57,7 @@ class TestProviderFactoryCreatePipeline:
 
     def test_create_pipeline_legacy_renderer(self):
         with (
-            patch("opusclip.provider_factory.WhisperProvider"),
+            patch("opusclip.provider_factory.WhisperXProvider"),
             patch("opusclip.provider_factory.DlibFaceDetector"),
             patch("opusclip.provider_factory.LLMClipSelector"),
             patch("opusclip.provider_factory.LLMMetadataGenerator"),
@@ -74,7 +74,7 @@ class TestProviderFactoryCreatePipeline:
 class TestProviderFactoryFailure:
     def test_missing_api_key_for_factory(self):
         with (
-            patch("opusclip.provider_factory.WhisperProvider"),
+            patch("opusclip.provider_factory.WhisperXProvider"),
             patch("opusclip.provider_factory.DlibFaceDetector"),
             patch("opusclip.provider_factory.LLMClipSelector"),
             patch("opusclip.provider_factory.LLMMetadataGenerator"),

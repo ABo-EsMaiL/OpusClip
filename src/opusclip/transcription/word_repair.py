@@ -1,11 +1,30 @@
 """
 Word-timestamp repair utility.
 
-Whisper occasionally omits word-level timestamps for the first one or two
-words of a segment (usually very short words such as Arabic particles).
-``fill_missing_words`` reconstructs those timestamps by linear interpolation
-over the available silence before the first timestamped word.
+Whisper (and WhisperX's pre-alignment ASR pass) occasionally omits word-level
+timestamps for a small number of words in a segment — usually very short
+particles, especially in Arabic.
+
+``fill_missing_words`` reconstructs timestamps **only** for words that fall
+into the segment's leading gap (the silence before the first timestamped
+word). Mid- or trailing-segment missing words are left untouched rather
+than mis-placed.
+
+Two historical bugs this corrects:
+  * Duplicate-word detection used a ``set``, which collapsed identical
+    words and missed genuine duplicates as missing. Replaced with a
+    ``collections.Counter`` matched in order (decrementing) so a word that
+    appears twice in the segment text but once in the timestamped words is
+    correctly flagged as missing.
+  * All missing words were interpolated into the leading gap, even when
+    they were mid-/trailing-segment. This caused captions for mid-segment
+    missing words to fire far too early. Now we only interpolate the
+    subset of missing words that actually precede the first timestamped
+    word in the original order; mid-/trailing-segment missing words are
+    forgotten (we cannot reliably reconstruct their timing).
 """
+
+from collections import Counter
 
 from .base import TranscriptResult, WordInfo
 
@@ -27,7 +46,10 @@ def fill_missing_words(transcript: TranscriptResult) -> list[WordInfo]:
 
     For each segment, if the ratio of timestamped words to total segment-text
     words falls below :data:`_COVERAGE_RATIO`, the function identifies missing
-    words and assigns them interpolated timestamps within the pre-first-word gap.
+    words. Missing words that fall BEFORE the first timestamped word (in
+    original segment order) get interpolated timestamps distributed over
+    the leading gap. Mid- or trailing-segment missing words are dropped —
+    we cannot reliably reconstruct their timing.
 
     Args:
         transcript: The raw :class:`TranscriptResult` from the transcription
@@ -49,20 +71,34 @@ def fill_missing_words(transcript: TranscriptResult) -> list[WordInfo]:
             result.extend(ts_words)
             continue
 
-        ts_texts = {w.word.strip() for w in ts_words}
-        missing = [w for w in txt_words if w not in ts_texts]
-
-        if not missing:
-            result.extend(ts_words)
-            continue
+        # Counter-based matching: decrement as we match each timestamped
+        # word against the segment text in order. A duplicate in the text
+        # that only occurs once in ts_words will still be flagged as
+        # missing exactly once.
+        ts_counts: Counter[str] = Counter(w.word.strip() for w in ts_words)
+        # First index in txt_words that maps to a ts_word we still have
+        # credit for. Anything strictly before this index is "leading-gap"
+        # missing text.
+        leading_missing: list[str] = []
+        first_ts_idx: int | None = None
+        for i, tw in enumerate(txt_words):
+            key = tw
+            if ts_counts.get(key, 0) > 0:
+                ts_counts[key] -= 1
+                if first_ts_idx is None:
+                    first_ts_idx = i
+                continue
+            if first_ts_idx is None:
+                leading_missing.append(tw)
+            # else: mid-/trailing-segment missing word — drop silently.
 
         # Time available before the first known word in this segment.
         first_known_start = ts_words[0].start if ts_words else seg.end
         gap = first_known_start - seg.start
 
-        if gap >= _MIN_SILENCE_PER_WORD_S * len(missing):
-            dt = gap / len(missing)
-            for i, mw in enumerate(missing):
+        if leading_missing and gap >= _MIN_SILENCE_PER_WORD_S * len(leading_missing):
+            dt = gap / len(leading_missing)
+            for i, mw in enumerate(leading_missing):
                 clean_mw = mw.strip()
                 if not clean_mw:
                     continue

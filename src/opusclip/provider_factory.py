@@ -8,7 +8,7 @@ from .input.base import InputProvider
 from .input.local import LocalFileProvider
 from .input.youtube import YouTubeProvider
 from .transcription.base import TranscriptionProvider
-from .transcription.whisper_provider import WhisperProvider
+from .transcription.whisperx_provider import WhisperXProvider
 from .clip_selection.base import ClipSelector
 from .clip_selection.llm_selector import LLMClipSelector
 from .face_detection.base import FaceDetector
@@ -43,8 +43,14 @@ class ProviderFactory:
         return LocalFileProvider()
 
     def create_transcription_provider(self) -> TranscriptionProvider:
-        """Create a WhisperProvider configured from PipelineConfig."""
-        return WhisperProvider(
+        """Create a WhisperXProvider configured from PipelineConfig.
+
+        WhisperX layers a wav2vec2 forced-alignment pass on top of Whisper,
+        producing <100 ms word-timestamp accuracy vs. Whisper's heuristic
+        ~500 ms — 1 s drift. Mixed-language words fall back to the original
+        Whisper timestamp when alignment lacks a phoneme for them.
+        """
+        return WhisperXProvider(
             model_size=self.config.whisper_model,
             device=self.config.whisper_device,
         )
