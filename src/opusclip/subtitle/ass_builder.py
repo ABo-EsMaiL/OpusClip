@@ -18,6 +18,32 @@ _ARABIC_RTL = "\\rtl1"
 # events when word gaps are smaller than the advance value.
 _SUBTITLE_ADVANCE: float = 0.0
 
+# Punctuation characters stripped from the FINAL burned-in subtitle text only
+# (transcript JSON used by the LLM/clip-selector keeps normal punctuation).
+# Both Latin and Arabic marks.
+_BURN_PUNCT_CHARS = str.maketrans(
+    "",
+    "",
+    "."   # period
+    ","   # comma
+    "!"   # exclamation
+    "?"   # question
+    ";"   # semicolon
+    ":"   # colon
+    '"'   # double quote
+    "'"   # single quote / apostrophe
+    "("   # left paren
+    ")"   # right paren
+    "،"   # Arabic comma
+    "؛"   # Arabic semicolon
+    "؟"   # Arabic question mark
+    "…"   # ellipsis
+    "«"   # left guillemet
+    "»"   # right guillemet
+    "–"   # en dash
+    "—"   # em dash
+)
+
 
 @dataclass(frozen=True, slots=True)
 class AssWord:
@@ -110,6 +136,9 @@ class ASSSubtitleRenderer(SubtitleRenderer):
             mid = (w.start + w.end) / 2.0
             if clip_start <= mid <= clip_end:
                 txt = clean_for_subtitle(w.word.strip())
+                # Strip punctuation from the FINAL burned-in subtitle text only.
+                # Transcript used by the LLM and clip-selector is untouched.
+                txt = txt.translate(_BURN_PUNCT_CHARS).strip()
                 if txt:
                     clip_ws.append(AssWord(
                         text=txt, start=w.start, end=w.end,

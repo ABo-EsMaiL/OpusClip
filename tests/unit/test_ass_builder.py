@@ -138,3 +138,52 @@ class TestAssRendererEdgeCases:
         content = out.read_text(encoding="utf-8")
         assert "Title Card" in content
         assert ",Hook," in content
+
+
+class TestAssRendererPunctuationStripped:
+    """Punctuation is removed from BURNED-IN captions only."""
+
+    def _dialogue_text(self, content: str) -> list[str]:
+        """Extract just the text payload from each Dialogue: line."""
+        out = []
+        for line in content.splitlines():
+            if line.startswith("Dialogue:"):
+                # Dialogue: 0,start,end,style,name,m1,m2,mv,effect,TEXT
+                payload = line.split(",", 9)[-1]
+                out.append(payload)
+        return out
+
+    def test_latin_punctuation_stripped(self, ass_renderer, config, tmp_path):
+        words = [WordTiming(word="Hello, world!", start=0.0, end=0.5)]
+        out = tmp_path / "test.ass"
+        ass_renderer.render(words, clip_start=0.0, clip_end=5.0, config=config, output_path=out)
+        content = out.read_text(encoding="utf-8")
+        texts = self._dialogue_text(content)
+        joined = " ".join(texts)
+        assert "Hello world" in joined
+        assert "," not in joined.split("Hello world", 1)[-1] if "Hello world" in joined else True
+        # The word-level text should not contain punctuation marks
+        assert "!" not in " ".join(t for t in texts)
+
+    def test_arabic_punctuation_stripped(self, ass_renderer, config, tmp_path):
+        words = [WordTiming(word="مرحبا، كيفك؟", start=0.0, end=0.5)]
+        out = tmp_path / "test.ass"
+        ass_renderer.render(words, clip_start=0.0, clip_end=5.0, config=config, output_path=out)
+        content = out.read_text(encoding="utf-8")
+        texts = self._dialogue_text(content)
+        joined = " ".join(texts)
+        assert "مرحبا كيفك" in joined
+        assert "،" not in joined
+        assert "؟" not in joined
+
+    def test_title_punctuation_preserved(self, ass_renderer, config, tmp_path):
+        """Title text is rendered through clean_for_subtitle (semantic text level),
+        not subject to burn-time punctuation stripping. Title punctuation is fine
+        to keep because it reads as metadata/heading, not as caption punctuation."""
+        words = [WordTiming(word="Hello", start=0.0, end=0.5)]
+        out = tmp_path / "test.ass"
+        ass_renderer.render(
+            words, clip_start=0.0, clip_end=5.0, config=config, output_path=out, title="Hi! Title?"
+        )
+        content = out.read_text(encoding="utf-8")
+        assert "Hi! Title?" in content

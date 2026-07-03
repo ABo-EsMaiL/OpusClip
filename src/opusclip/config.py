@@ -53,6 +53,7 @@ class PipelineConfig:
 
     # Face Detection Tunables
     mediapipe_model_path: str = "face_landmarker.task"
+    dlib_model_path: str = "shape_predictor_68_face_landmarks.dat"
     speaking_mar: float = 0.05
     min_face_area: float = 0.003
     state_debounce_s: float = 0.6

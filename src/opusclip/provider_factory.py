@@ -12,7 +12,7 @@ from .transcription.whisper_provider import WhisperProvider
 from .clip_selection.base import ClipSelector
 from .clip_selection.llm_selector import LLMClipSelector
 from .face_detection.base import FaceDetector
-from .face_detection.mediapipe_detector import MediaPipeFaceDetector
+from .face_detection.dlib_detector import DlibFaceDetector
 from .subtitle.base import SubtitleRenderer
 from .subtitle.ass_builder import ASSSubtitleRenderer
 from .rendering.base import VideoRenderer
@@ -59,9 +59,9 @@ class ProviderFactory:
         )
 
     def create_face_detector(self) -> FaceDetector:
-        """Create a MediaPipe face detector with the configured model path."""
-        return MediaPipeFaceDetector(
-            model_asset_path=self.config.mediapipe_model_path,
+        """Create a dlib face detector with the configured model path."""
+        return DlibFaceDetector(
+            model_asset_path=self.config.dlib_model_path,
         )
 
     def create_subtitle_renderer(self) -> SubtitleRenderer:
