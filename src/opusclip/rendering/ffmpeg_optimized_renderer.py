@@ -186,7 +186,17 @@ class FFmpegOptimizedRenderer(VideoRenderer):
                             scan_frame = cv2.resize(
                                 frame, (SCAN_W, SCAN_H), interpolation=cv2.INTER_LINEAR
                             )
-                            last_faces = self.face_detector.detect(scan_frame)
+                            if fi == 0:
+                                cv2.imwrite("/content/debug_scan_frame.jpg", scan_frame)
+                                print(f"    [DEBUG] saved scan_frame  shape={scan_frame.shape} "
+                                      f"dtype={scan_frame.dtype} mean={scan_frame.mean():.1f}")
+                            try:
+                                last_faces = self.face_detector.detect(scan_frame)
+                            except Exception:
+                                import traceback
+                                print("    [DEBUG] detect() threw an exception:")
+                                traceback.print_exc()
+                                last_faces = []
                             print(f"    [face-scan] frame {fi}: {len(last_faces)} face(s) detected")
 
                         scaled_faces = []
