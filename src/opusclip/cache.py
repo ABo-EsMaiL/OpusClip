@@ -28,10 +28,6 @@ class CacheManager:
         return dir_path / "transcript.json"
 
     @staticmethod
-    def _repaired_transcript_path(dir_path: Path) -> Path:
-        return dir_path / "repaired_transcript.json"
-
-    @staticmethod
     def _selected_clips_path(dir_path: Path) -> Path:
         return dir_path / "selected_clips.json"
 
@@ -94,32 +90,6 @@ class CacheManager:
             if sid is None or not stxt or sstart is None or send is None:
                 return False
             if not isinstance(sstart, (int, float)) or not isinstance(send, (int, float)):
-                return False
-        return True
-
-    def repaired_transcript_is_valid(self) -> bool:
-        """Validate repaired_transcript.json: repaired_words list exists,
-        timing preserved, not empty."""
-        data = self._read_json(self._repaired_transcript_path(self._dir))
-        if data is None:
-            return False
-        repaired = data.get("repaired_words", [])
-        if not isinstance(repaired, list) or len(repaired) == 0:
-            return False
-        for w in repaired:
-            if isinstance(w, (list, tuple)):
-                word, start, end = w[0], w[1], w[2]
-            elif isinstance(w, dict):
-                word = w.get("word") or w.get("text", "")
-                start = w.get("start")
-                end = w.get("end")
-            else:
-                return False
-            if not word or start is None or end is None:
-                return False
-            if not isinstance(start, (int, float)) or not isinstance(end, (int, float)):
-                return False
-            if start > end:
                 return False
         return True
 
@@ -243,9 +213,6 @@ class CacheManager:
     def transcript_exists(self) -> bool:
         return self._transcript_path(self._dir).exists()
 
-    def repaired_transcript_exists(self) -> bool:
-        return self._repaired_transcript_path(self._dir).exists()
-
     def selected_clips_exist(self) -> bool:
         return self._selected_clips_path(self._dir).exists()
 
@@ -336,23 +303,23 @@ class CacheManager:
         else:
             return step
         if self.selected_clips_are_valid():
-            step = 5
+            step = 4
         else:
             return step
         if self.subtitle_for_clip_is_valid(1) or self.subtitles_exist():
-            step = 6
+            step = 5
         else:
             return step
         if self.rendered_clip_exists(1) or self.rendered_clips_exist():
-            step = 7
+            step = 6
         else:
             return step
         if self.metadata_for_clip_is_valid(1) or self.metadata_exists():
-            step = 9
+            step = 8
         else:
             return step
         if self.summary_exists():
-            step = 10
+            step = 9
         return step
 
     def clear(self) -> None:
@@ -360,7 +327,6 @@ class CacheManager:
         import shutil
         for p in [
             self._transcript_path(self._dir),
-            self._repaired_transcript_path(self._dir),
             self._selected_clips_path(self._dir),
             self._subtitles_dir(self._dir),
             self._clips_dir(self._dir),

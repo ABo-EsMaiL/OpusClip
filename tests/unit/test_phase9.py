@@ -52,14 +52,14 @@ class TestCacheManager:
         cache = CacheManager(tmp_path, "video.mp4")
         self._make_artifact(tmp_path, "transcript.json", self._valid_transcript())
         self._make_artifact(tmp_path, "selected_clips.json", self._valid_clips())
-        assert cache.get_completed_step() == 5
+        assert cache.get_completed_step() == 4
 
     def test_empty_transcript_returns_zero(self, tmp_path):
         cache = CacheManager(tmp_path, "video.mp4")
         self._make_artifact(tmp_path, "transcript.json", {"segments": []})
         assert cache.get_completed_step() == 0
 
-    def test_empty_clips_returns_3_not_5(self, tmp_path):
+    def test_empty_clips_returns_3_not_4(self, tmp_path):
         cache = CacheManager(tmp_path, "video.mp4")
         self._make_artifact(tmp_path, "transcript.json", self._valid_transcript())
         self._make_artifact(tmp_path, "selected_clips.json", [])
@@ -70,7 +70,7 @@ class TestCacheManager:
         self._make_artifact(tmp_path, "transcript.json", self._valid_transcript())
         self._make_artifact(tmp_path, "selected_clips.json", self._valid_clips())
         self._valid_ass(tmp_path / "subtitles" / "clip_01.ass")
-        assert cache.get_completed_step() == 6
+        assert cache.get_completed_step() == 5
 
     def test_rendered_clips_advances_to_step_7(self, tmp_path):
         cache = CacheManager(tmp_path, "video.mp4")
@@ -79,7 +79,7 @@ class TestCacheManager:
         self._valid_ass(tmp_path / "subtitles" / "clip_01.ass")
         (tmp_path / "clips" / "clip_01_FINAL.mp4").parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / "clips" / "clip_01_FINAL.mp4").write_bytes(b"\x00" * 100)
-        assert cache.get_completed_step() == 7
+        assert cache.get_completed_step() == 6
 
     def test_all_artifacts_returns_10(self, tmp_path):
         cache = CacheManager(tmp_path, "video.mp4")
@@ -90,13 +90,13 @@ class TestCacheManager:
         (tmp_path / "clips" / "clip_01_FINAL.mp4").write_bytes(b"\x00" * 100)
         self._valid_metadata(tmp_path / "metadata" / "clip_01_metadata.json")
         self._make_artifact(tmp_path, "pipeline_summary.json", {"total_clips": 1})
-        assert cache.get_completed_step() == 10
+        assert cache.get_completed_step() == 9
 
     def test_clear_removes_all_artifacts(self, tmp_path):
         cache = CacheManager(tmp_path, "video.mp4")
         self._make_artifact(tmp_path, "transcript.json", self._valid_transcript())
         self._make_artifact(tmp_path, "selected_clips.json", self._valid_clips())
-        assert cache.get_completed_step() == 5
+        assert cache.get_completed_step() == 4
         cache.clear()
         assert cache.get_completed_step() == 0
 
@@ -133,25 +133,6 @@ class TestCacheManager:
             "segments": [{"id": 1}], "words": [], "language": "en", "duration": 120.0,
         })
         assert not cache.transcript_is_valid()
-
-    def test_repaired_transcript_valid(self, tmp_path):
-        cache = CacheManager(tmp_path, "video.mp4")
-        self._make_artifact(tmp_path, "repaired_transcript.json", {
-            "repaired_words": [["hello", 0.0, 0.5, 0.9], ["world", 0.6, 1.0, 0.8]],
-        })
-        assert cache.repaired_transcript_is_valid()
-
-    def test_repaired_transcript_empty(self, tmp_path):
-        cache = CacheManager(tmp_path, "video.mp4")
-        self._make_artifact(tmp_path, "repaired_transcript.json", {"repaired_words": []})
-        assert not cache.repaired_transcript_is_valid()
-
-    def test_repaired_transcript_bad_timing(self, tmp_path):
-        cache = CacheManager(tmp_path, "video.mp4")
-        self._make_artifact(tmp_path, "repaired_transcript.json", {
-            "repaired_words": [["hello", 0.5, 0.3, 0.9]],
-        })
-        assert not cache.repaired_transcript_is_valid()
 
     def test_clips_invalid_no_score(self, tmp_path):
         cache = CacheManager(tmp_path, "video.mp4")
@@ -256,12 +237,6 @@ class TestCacheManager:
         assert not cache.transcript_exists()
         self._make_artifact(tmp_path, "transcript.json", {})
         assert cache.transcript_exists()
-
-    def test_repaired_transcript_exists(self, tmp_path):
-        cache = CacheManager(tmp_path, "video.mp4")
-        assert not cache.repaired_transcript_exists()
-        self._make_artifact(tmp_path, "repaired_transcript.json", {})
-        assert cache.repaired_transcript_exists()
 
     def test_selected_clips_exist(self, tmp_path):
         cache = CacheManager(tmp_path, "video.mp4")

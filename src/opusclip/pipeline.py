@@ -65,7 +65,6 @@ _STEPS = [
     "Validating input",
     "Reading video metadata",
     "Transcribing audio",
-    "Repairing transcript",
     "Selecting clips",
     "Rendering subtitles",
     "Rendering videos",
@@ -171,16 +170,6 @@ class Pipeline:
         except OSError:
             pass
 
-    def _save_repaired_transcript_artifact(self) -> None:
-        if self._ctx is None or self._ctx.output_dir is None:
-            return
-        p = self._ctx.output_dir / "repaired_transcript.json"
-        try:
-            data = {"repaired_words": self._ctx.transcript_data.get("repaired_words", [])}
-            p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        except OSError:
-            pass
-
     def _save_clips_artifact(self) -> None:
         if self._ctx is None or self._ctx.output_dir is None:
             return
@@ -219,16 +208,12 @@ class Pipeline:
 
         # ── Determine which stages are already complete ────────────────
         transcript_done = cache.transcript_is_valid()
-        repair_done = cache.repaired_transcript_is_valid()
         clips_done = cache.selected_clips_are_valid()
 
         # Load required artifacts
         if transcript_done:
             self._load_transcript_artifact()
             print("  Found transcript.json — skipping transcription.")
-        if repair_done:
-            self._load_repaired_transcript_artifact()
-            print("  Found repaired_transcript.json — skipping transcript repair.")
         if clips_done:
             self._load_clips_artifact()
             print("  Found selected_clips.json — skipping clip selection.")
@@ -238,26 +223,25 @@ class Pipeline:
         if self._ctx.selected_clips:
             clip_numbers = [c["number"] for c in self._ctx.selected_clips]
 
-        if transcript_done and repair_done and clips_done and clip_numbers:
+        if transcript_done and clips_done and clip_numbers:
             print(f"  Clip-level resume active for {len(clip_numbers)} clips.")
 
         steps: list[tuple[int, str, Callable[[], None]]] = [
             (1, "validate_input", lambda: self._step_1_validate_input(source)),
             (2, "read_metadata", self._step_2_read_metadata),
             (3, "transcribe_audio", self._step_3_transcribe_audio),
-            (4, "repair_transcript", self._step_4_repair_transcript),
-            (5, "select_clips", self._step_5_select_clips),
-            (6, "render_subtitles", lambda: self._step_6_render_subtitles(cache)),
-            (7, "render_videos", lambda: self._step_7_render_videos(result, cache)),
-            (8, "validate_rendered", lambda: self._step_8_validate_rendered(result)),
-            (9, "generate_metadata", lambda: self._step_9_generate_metadata(result, cache, clip_numbers)),
-            (10, "produce_final", lambda: self._step_10_produce_final(result)),
+            (4, "select_clips", self._step_5_select_clips),
+            (5, "render_subtitles", lambda: self._step_6_render_subtitles(cache)),
+            (6, "render_videos", lambda: self._step_7_render_videos(result, cache)),
+            (7, "validate_rendered", lambda: self._step_8_validate_rendered(result)),
+            (8, "generate_metadata", lambda: self._step_9_generate_metadata(result, cache, clip_numbers)),
+            (9, "produce_final", lambda: self._step_10_produce_final(result)),
         ]
 
         try:
             for step_num, stage_name, step_fn in steps:
                 # Determine if this step is already complete
-                skip = self._step_is_cached(step_num, cache, transcript_done, repair_done,
+                skip = self._step_is_cached(step_num, cache, transcript_done,
                                             clips_done, clip_numbers)
                 if skip:
                     _progress(step_num, len(_STEPS), f"{_STEPS[step_num - 1]} (cached)")
@@ -301,7 +285,7 @@ class Pipeline:
         return result
 
     def _step_is_cached(self, step_num: int, cache: CacheManager,
-                         transcript_done: bool, repair_done: bool,
+                         transcript_done: bool,
                          clips_done: bool, clip_numbers: list[int]) -> bool:
         """Determine if a step can be skipped because its artifacts are valid."""
         if step_num == 1 or step_num == 2:
@@ -309,24 +293,22 @@ class Pipeline:
         if step_num == 3:
             return transcript_done
         if step_num == 4:
-            return repair_done
-        if step_num == 5:
             return clips_done
-        if step_num == 6 and clips_done and clip_numbers:
+        if step_num == 5 and clips_done and clip_numbers:
             missing_subs = cache.list_missing_subtitles(clip_numbers)
             return len(missing_subs) == 0
-        if step_num == 7 and clips_done and clip_numbers:
+        if step_num == 6 and clips_done and clip_numbers:
             missing_vids = cache.list_missing_videos(clip_numbers)
             return len(missing_vids) == 0
-        if step_num == 8:
+        if step_num == 7:
             if clips_done and clip_numbers:
                 missing_vids = cache.list_missing_videos(clip_numbers)
                 return len(missing_vids) == 0
             return False
-        if step_num == 9 and clips_done and clip_numbers:
+        if step_num == 8 and clips_done and clip_numbers:
             missing_meta = cache.list_missing_metadata(clip_numbers)
             return len(missing_meta) == 0
-        if step_num == 10:
+        if step_num == 9:
             return cache.summary_exists()
         return False
 
@@ -334,8 +316,6 @@ class Pipeline:
         if step == 3:
             self._save_transcript_artifact()
         elif step == 4:
-            self._save_repaired_transcript_artifact()
-        elif step == 5:
             self._save_clips_artifact()
 
     def _load_transcript_artifact(self) -> None:
@@ -346,18 +326,6 @@ class Pipeline:
             return
         try:
             self._ctx.transcript_data = json.loads(p.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            pass
-
-    def _load_repaired_transcript_artifact(self) -> None:
-        if self._ctx is None or self._ctx.output_dir is None:
-            return
-        p = self._ctx.output_dir / "repaired_transcript.json"
-        if not p.exists():
-            return
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-            self._ctx.transcript_data["repaired_words"] = data.get("repaired_words", [])
         except (json.JSONDecodeError, OSError):
             pass
 
@@ -477,47 +445,12 @@ class Pipeline:
                 audio_path.unlink(missing_ok=True)
             except OSError:
                 pass
- 
-    # ------------------------------------------------------------------
-    # Step 4: Repair transcript
-    # ------------------------------------------------------------------
-    def _step_4_repair_transcript(self) -> None:
-        _progress(4, len(_STEPS), _STEPS[3])
-        from .transcription.base import TranscriptResult, TranscriptSegment
-        raw = self._ctx.transcript_data
-        segments = [
-            TranscriptSegment(id=sid, text=stxt, start=sstart, end=send, words=[])
-            for sid, stxt, sstart, send in raw.get("segments", [])
-        ]
-        all_words = [
-            WordInfo(word=wword, start=wstart, end=wend, probability=wprob)
-            for wword, wstart, wend, wprob in raw.get("words", [])
-        ]
-        if not all_words:
-            print("  No words to repair.")
-            return
-        result_obj = TranscriptResult(
-            segments=segments,
-            words=all_words,
-            language=raw.get("language", ""),
-            duration=raw.get("duration", 0.0),
-        )
-        from .transcription.word_repair import fill_missing_words
-        print(f"  Repairing {len(all_words)} words...")
-        repaired = fill_missing_words(result_obj)
-        from .subtitle.text_cleaner import clean_transcript_for_llm
-        cleaned_words = [
-            (clean_transcript_for_llm(w.word), w.start, w.end, w.probability)
-            for w in repaired
-        ]
-        self._ctx.transcript_data["repaired_words"] = cleaned_words
-        print(f"  Repaired: {len(cleaned_words)} words")
-
+  
     # ------------------------------------------------------------------
     # Step 5: Select clips
     # ------------------------------------------------------------------
     def _step_5_select_clips(self) -> None:
-        _progress(5, len(_STEPS), _STEPS[4])
+        _progress(4, len(_STEPS), _STEPS[3])
         from .transcription.base import TranscriptResult, TranscriptSegment
         raw = self._ctx.transcript_data
         segments = [
@@ -564,20 +497,16 @@ class Pipeline:
     # Step 6: Render subtitles
     # ------------------------------------------------------------------
     def _step_6_render_subtitles(self, cache: CacheManager) -> None:
-        _progress(6, len(_STEPS), _STEPS[5])
+        _progress(5, len(_STEPS), _STEPS[4])
         subs_dir = self._ctx.output_dir / "subtitles"
         subs_dir.mkdir(exist_ok=True)
-        repaired = self._ctx.transcript_data.get("repaired_words", [])
-        if not repaired:
-            raw_words = self._ctx.transcript_data.get("words", [])
-            if raw_words:
-                repaired = raw_words
-        if not repaired:
+        words = self._ctx.transcript_data.get("words", [])
+        if not words:
             print("  No words available for subtitle rendering.")
             return
         words_timing = [
             WordTiming(word=clean_for_subtitle(w[0]), start=float(w[1]), end=float(w[2]))
-            for w in repaired
+            for w in words
         ]
         subtitle_paths = []
         n_clips = len(self._ctx.selected_clips)
@@ -612,7 +541,7 @@ class Pipeline:
     # Step 7: Render videos
     # ------------------------------------------------------------------
     def _step_7_render_videos(self, result: PipelineResult, cache: CacheManager) -> None:
-        _progress(7, len(_STEPS), _STEPS[6])
+        _progress(6, len(_STEPS), _STEPS[5])
         clips_dir = self._ctx.output_dir / "clips"
         clips_dir.mkdir(exist_ok=True)
         subtitle_paths = self._ctx.render_state.get("subtitle_paths", [])
@@ -683,7 +612,7 @@ class Pipeline:
     # Step 8: Validate rendered outputs
     # ------------------------------------------------------------------
     def _step_8_validate_rendered(self, result: PipelineResult) -> None:
-        _progress(8, len(_STEPS), _STEPS[7])
+        _progress(7, len(_STEPS), _STEPS[6])
         clips_dir = self._ctx.output_dir / "clips"
         if not clips_dir.exists():
             print("  No clips directory found.")
@@ -712,8 +641,8 @@ class Pipeline:
     # ------------------------------------------------------------------
     def _step_9_generate_metadata(self, result: PipelineResult, cache: CacheManager,
                                    clip_numbers: list[int]) -> None:
-        _progress(9, len(_STEPS), _STEPS[8])
-        repaired = self._ctx.transcript_data.get("repaired_words", [])
+        _progress(8, len(_STEPS), _STEPS[7])
+        words = self._ctx.transcript_data.get("words", [])
         missing_meta = cache.list_missing_metadata(clip_numbers) if clip_numbers else [c["number"] for c in self._ctx.selected_clips]
 
         # Set language from detected transcript so metadata follows video language
@@ -741,7 +670,7 @@ class Pipeline:
             )
             excerpt_words = [
                 WordInfo(word=w[0], start=float(w[1]), end=float(w[2]), probability=float(w[3]))
-                for w in repaired
+                for w in words
                 if float(w[1]) >= c_start and float(w[2]) <= c_end
             ]
             excerpt = " ".join(w.word for w in excerpt_words)
@@ -770,7 +699,7 @@ class Pipeline:
     # Step 10: Produce final outputs
     # ------------------------------------------------------------------
     def _step_10_produce_final(self, result: PipelineResult) -> None:
-        _progress(10, len(_STEPS), _STEPS[9])
+        _progress(9, len(_STEPS), _STEPS[8])
         result.duration = self._ctx.duration
         summary = {
             "source_duration_s": self._ctx.duration,
