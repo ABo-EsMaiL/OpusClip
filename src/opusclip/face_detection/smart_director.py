@@ -2,16 +2,21 @@
 Smart crop director for vertical video reframing.
 
 Maintains a smoothed horizontal position for the output crop window and
-updates it each frame based on detected face positions and active speaker
-detection (mouth aspect ratio).
+updates it each frame based on detected face positions.
 
-State transitions:
-  BROLL — no faces, drift toward centre.
-  SOLO  — one active speaker (or multiple speakers close together).
-  GROUP — multiple active speakers spread far apart.
+State transitions (face-count based — never speaker-based):
+  BROLL — 0 valid faces, drift toward centre. Also used as a fallback when
+          2+ faces are spread too wide to fit inside the crop window with
+          reasonable padding (no black bars / no cropping people out).
+  SOLO  — exactly 1 valid face. Camera frames that one person.
+  GROUP — 2 or more valid faces that physically fit inside the crop window.
+          Camera frames the group based on face COUNT and POSITION only,
+          never on who's speaking.
 
-Based on the original v2.1 implementation which uses dlib-style MAR
-(Mouth Aspect Ratio) to detect who is actively speaking.
+Hysteresis/debounce is preserved unchanged from v2.1 to prevent flicker on
+momentary detection noise. The camera will not chase whichever speaker is
+talking — that whole behaviour has been removed because it caused the crop
+to jump between people mid-conversation.
 """
 
 from dataclasses import dataclass
@@ -25,9 +30,10 @@ _ALPHA_BROLL: float = 0.012
 
 _MAX_DX_RATIO: float = 0.04
 
-# If multiple active speakers are closer than this fraction of crop width,
-# treat them as a single subject (SOLO mode).
-_GRP_SPREAD_RATIO: float = 0.55
+# Safety padding applied to the face-span check before deciding a GROUP
+# crop can fit everyone. 0.15 = 15% extra margin beyond the raw span
+# between the leftmost and rightmost face.
+_GROUP_PADDING_RATIO: float = 0.15
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,8 +48,9 @@ class _FacePoint:
 class SmartDirector:
     """Frame-by-frame crop director for vertical video reframing.
 
-    Uses MAR (mouth aspect ratio) to detect active speakers and decides
-    between SOLO, GROUP, and BROLL states.
+    Mode selection is based purely on face COUNT (1 → SOLO, 2+ → GROUP,
+    0 → BROLL). Mode selection is NEVER based on mouth-open score / active
+    speaker targeting; that whole behavior has been removed.
 
     Args:
         vid_w: Source video width in pixels.
@@ -51,6 +58,9 @@ class SmartDirector:
         src_crop_w: Width of the vertical crop window in source pixels.
         fps: Source video frame rate.
         speaking_mar: MAR threshold above which a face is 'actively speaking'.
+            This argument is retained for API compatibility but is no longer
+            used for camera decisions — mouth movement no longer affects
+            which crop mode is chosen or who the crop targets.
         min_face_area: Minimum face area fraction. Smaller faces ignored.
         debounce_s: Seconds a state must persist before committing.
     """
@@ -73,10 +83,11 @@ class SmartDirector:
         self.vh = vid_h
         self.cw = src_crop_w
         self.fps = fps
+        # _mar_thr is retained for compatibility; the new decision logic
+        # doesn't read it.
         self._mar_thr = speaking_mar
         self._area_thr = min_face_area
         self._hold_frames = max(1, int(fps * debounce_s))
-        self._grp_spread = src_crop_w * _GRP_SPREAD_RATIO
         self._smooth_x = vid_w // 2
         self._state = self.BROLL
         self._hold_count = 0
@@ -110,27 +121,26 @@ class SmartDirector:
             crop window for this frame.
         """
         valid = self._get_valid_faces(faces)
+        n = len(valid)
 
-        # Determine active speakers (MAR above threshold)
-        active = [fp for fp in valid if fp.mar > self._mar_thr]
-
-        # Decide desired state based on v2.1 logic
-        if not valid:
+        if n == 0:
             desired = self.BROLL
-        elif not active:
-            # Faces present but no one actively speaking → keep current state
-            desired = self._state
-        elif len(active) == 1:
+        elif n == 1:
             desired = self.SOLO
         else:
-            # Multiple active speakers → SOLO if close together, GROUP if spread
-            xs = [fp.x for fp in active]
-            if (max(xs) - min(xs)) < self._grp_spread:
-                desired = self.SOLO
+            # 2+ faces: check whether they actually fit inside the crop window
+            # with comfortable padding. If not, we cannot show everyone without
+            # cropping someone out or needing padding — fall back to BROLL.
+            xs = [fp.x for fp in valid]
+            span = max(xs) - min(xs)
+            if span * (1 + _GROUP_PADDING_RATIO) > self.cw:
+                desired = self.BROLL
             else:
                 desired = self.GROUP
 
-        # Hysteresis debounce
+        # Keep the EXISTING hysteresis/debounce mechanism unchanged — this part
+        # already works correctly and prevents flicker on momentary detection
+        # noise. Do not modify the hold_count / hold_frames logic below.
         if desired != self._state:
             self._hold_count += 1
             if self._hold_count >= self._hold_frames:
@@ -139,18 +149,14 @@ class SmartDirector:
         else:
             self._hold_count = max(0, self._hold_count - 2)
 
-        # Compute target pan position
+        # Target position — no more "active" vs "valid" distinction, just use
+        # all currently valid faces.
         if self._state == self.SOLO:
-            src = active if active else valid
-            if src:
-                tx = sum(fp.x for fp in src) // len(src)
-            else:
-                tx = self.vw // 2
+            tx = valid[0].x if valid else self.vw // 2
             alpha = _ALPHA_SOLO
         elif self._state == self.GROUP:
-            src = active if active else valid
-            if src:
-                xs = [fp.x for fp in src]
+            if valid:
+                xs = [fp.x for fp in valid]
                 tx = (min(xs) + max(xs)) // 2
             else:
                 tx = self.vw // 2
