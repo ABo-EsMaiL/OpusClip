@@ -688,6 +688,7 @@ class Pipeline:
                             "description": meta.description,
                             "hashtags": meta.hashtags,
                             "category": meta.category,
+                            "emotions": meta.emotions,
                         }, ensure_ascii=False, indent=2),
                         encoding="utf-8",
                     )

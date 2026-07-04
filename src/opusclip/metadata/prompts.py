@@ -21,12 +21,5 @@ Return ONLY valid JSON — no text before or after, no markdown fences:
     "description"    : "400–550 char: hook → context → insight → CTA. 3–4 inline hashtags.",
     "tags"           : ["15–20 tags: broad + niche + language-appropriate"]
   }},
-  "tiktok": {{
-    "caption"  : "≤150 chars: hook + CTA. 5–7 inline hashtags.",
-    "hashtags" : ["8–10 high-volume TikTok hashtags"]
-  }},
-  "instagram": {{
-    "caption"  : "120–200 chars: hook first, end with engaging question.",
-    "hashtags" : ["25–30 hashtags — niche + broad + language-appropriate"]
-  }}
+  "emotions"        : ["exactly 2 dominant emotions this clip evokes (lowercase English, e.g. 'hope', 'fear', 'empowerment', 'curiosity', 'anxiety', 'humor', 'nostalgia', 'relief')"]
 }}"""

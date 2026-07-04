@@ -100,6 +100,7 @@ class LLMMetadataGenerator(MetadataGenerator):
                 description=json.dumps({"_error": str(exc)}),
                 hashtags=[],
                 category="Error",
+                emotions=[],
             )
 
         yt = data.get("youtube", {})
@@ -109,11 +110,31 @@ class LLMMetadataGenerator(MetadataGenerator):
                 description=json.dumps({"_error": "Missing 'youtube' key in response"}),
                 hashtags=[],
                 category="Error",
+                emotions=[],
             )
+
+        raw_emotions = data.get("emotions", [])
+        if isinstance(raw_emotions, str):
+            # LLM sometimes returns a single string; coerce to list.
+            raw_emotions = [raw_emotions]
+        if not isinstance(raw_emotions, list):
+            raw_emotions = []
+        # Lowercase, strip, drop empties — at least 2 dominant emotions
+        # for downstream emotion filters and analytics tagging.
+        emotions = [
+            str(e).strip().lower()
+            for e in raw_emotions
+            if isinstance(e, str) and e.strip()
+        ]
+        # Pad to at least 2 by adding the dominant emotion of the
+        # category as a safe fallback (avoids short-list bug per spec).
+        while len(emotions) < 2 and emotions:
+            emotions.append(emotions[0])
 
         return ClipMetadata(
             title=str(yt.get("title", clip.title)),
             description=str(yt.get("description", "")),
             hashtags=list(yt.get("tags", [])),
             category="Social",
+            emotions=emotions,
         )

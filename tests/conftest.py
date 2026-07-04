@@ -143,6 +143,7 @@ class MockMetadataGenerator(MetadataGenerator):
             description=f"Description for {clip.title}",
             hashtags=["#test", "#opusclip"],
             category="Education",
+            emotions=["curiosity", "hope"],
         )
 
 
@@ -197,4 +198,5 @@ def sample_clip_metadata() -> ClipMetadata:
         description="A test clip description",
         hashtags=["#test", "#opusclip"],
         category="Education",
+        emotions=["curiosity", "hope"],
     )
